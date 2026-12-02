@@ -5,6 +5,11 @@
   vars:
     _ansible_distribution: 'Debian'
     _ansible_distribution_major_version: 13
+    REALM: pve # noqa: var-naming[pattern]
+    USER: ai-agent # noqa: var-naming[pattern]
+    ROLE: PVEAuditor # noqa: var-naming[pattern]
+    TOKENID: audit # noqa: var-naming[pattern]
+
   tasks:
 
     - name: Ensure target OS is supported

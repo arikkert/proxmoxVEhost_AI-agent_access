@@ -1,10 +1,10 @@
 # File managed by Ansible
 #
 
-REALM   := pve
-USER    := ai-agent@$(REALM)
-ROLE    := PVEAuditor
-TOKENID := audit
+REALM   := {{ REALM }}
+USER    := {{ USER }}@$(REALM)
+ROLE    := {{ ROLE }}
+TOKENID := {{ TOKENID }}
 
 .PHONY: all setup \
         user_add user_modify user_list user_delete \
