@@ -1,0 +1,30 @@
+---
+- name: Ensure Makefile is present to generate user and belonging token
+  hosts: pveadminhost
+  become: true
+  vars:
+    _ansible_distribution: 'Debian'
+    _ansible_distribution_major_version: 13
+  tasks:
+
+    - name: Ensure target OS is supported
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == _ansible_distribution
+          - ansible_facts['distribution_major_version'] | int == _ansible_distribution_major_version
+        fail_msg: "Playbook only suitable for distro {{ ansible_facts['distribution'] }} major version {{ ansible_facts['distribution_major_version'] }}"
+        success_msg: "Yes, OS is fine"
+
+    - name: Ensure intermediate dirs exist
+      ansible.builtin.file:
+        path: /root/ai-agent
+        state: directory
+        mode: "0755"
+
+    - name: Ensure Makefile is installed
+      ansible.builtin.template:
+        src: ai-agent/{{ item.name }}.j2
+        dest: /root/ai-agent/{{ item.name }}
+        mode: "{{ item.mode }}"
+      loop:
+        - { name: Makefile, mode: "0644" }

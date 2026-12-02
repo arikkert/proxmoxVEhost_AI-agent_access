@@ -1,0 +1,87 @@
+# File managed by Ansible
+#
+
+REALM   := pve
+USER    := ai-agent@$(REALM)
+ROLE    := PVEAuditor
+TOKENID := audit
+
+.PHONY: all setup \
+        user_add user_modify user_list user_delete \
+        acl_modify acl_list \
+        token_add token_modify token_list token_delete
+
+
+# Default target
+all: setup
+
+# Complete Terraform Proxmox setup
+setup: user_add user_modify acl_modify token_add token_modify
+
+# ----------------------------------------------------------------------
+# User
+# ----------------------------------------------------------------------
+
+# Create a user
+user_add:
+	@pveum user list --output-format json | \
+		jq -e '.[] | select(.userid == "$(USER)")' >/dev/null || \
+		pveum user add "$(USER)"
+
+user_modify: user_add
+	@pveum user modify "$(USER)" \
+		--comment "User for AI agent access"
+
+user_list:
+	@pveum user list
+
+# Note that associated tokens and ac_lists are also removed
+user_delete:
+	@pveum user delete "$(USER)"
+
+# ----------------------------------------------------------------------
+# ACL
+# ----------------------------------------------------------------------
+
+# Assign the role to the user
+acl_modify: user_add
+	@pveum acl modify / \
+		--users "$(USER)" \
+		--roles "$(ROLE)"
+
+acl_list:
+	@pveum acl list
+
+# ----------------------------------------------------------------------
+# API token
+# ----------------------------------------------------------------------
+
+# Create a token for this user
+token_add: user_add
+	@pveum user token list "$(USER)" --output-format json | \
+		jq -e '.[] | select(.tokenid == "$(TOKENID)")' >/dev/null || \
+		pveum user token add "$(USER)" "$(TOKENID)" --privsep=0
+
+# Add comment for this token
+token_modify: token_add
+	@pveum user token modify "$(USER)" "$(TOKENID)" \
+		--comment "AI agent API token"
+
+token_list:
+	@for user in $$(pveum user list --output-format json | jq -r '.[].userid'); do \
+		echo "=== $$user ==="; \
+		pveum user token list "$$user"; \
+	done
+
+token_delete:
+	@pveum user token delete $(USER) $(TOKENID)
+
+# when tokenid (secret) is lost:
+token_regenerate: token_delete token_add
+
+# ====================================================================== 
+# API token test
+# ====================================================================== 
+
+test:
+	curl -k -H 'Authorization: PVEAPIToken=$(USER)!$(TOKENID)={token_secret_only_shown_when_token_is_generated}' https://{{ ansible_facts['fqdn'] }}:8006/api2/json/nodes | jq
